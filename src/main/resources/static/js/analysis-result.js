@@ -31,7 +31,7 @@
         .filter(function (v, i, all) { return all.indexOf(v) === i; });
       // 확인된 근거·부족한 근거가 둘 다 있으면 나란히, 하나만 있으면 칸을 채운다(색은 유지)
       var soloEv = (!!m.candidateEvidence) !== (!!m.missingPoint) ? ' ev--solo' : '';
-      return '<details class="req"><summary><span class="req__kind' + (must ? ' req__kind--must' : '') + '">' + (must ? '필수' : '우대') + '</span>' +
+      return '<details class="req" open><summary><span class="req__kind' + (must ? ' req__kind--must' : '') + '">' + (must ? '필수' : '우대') + '</span>' +
         '<p class="req__text">' + esc(m.requirement) + '</p><span class="lvp lvp--' + lv(m)[1] + '">' + lv(m)[0] + '</span></summary><div class="req__body">' +
         (m.candidateEvidence ? '<div class="ev' + soloEv + '"><small>확인된 근거</small>' + esc(m.candidateEvidence) + '</div>' : '') +
         (m.missingPoint ? '<div class="ev ev--miss' + soloEv + '"><small>부족한 근거</small>' + esc(m.missingPoint) + '</div>' : '') +

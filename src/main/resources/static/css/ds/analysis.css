@@ -41,7 +41,7 @@
 .ar-top { margin-top: 20px; display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 16px; align-items: stretch; }
 .ar-dist { display: flex; height: 14px; margin-top: 18px; border-radius: 2px; overflow: hidden; gap: 2px; }
 .ar-dist i { display: block; }
-.lv--high { background: #12151B; } .lv--medium { background: #3A62A8; } .lv--low { background: #8A4B14; } .lv--none { background: #92342A; }
+.lv--high { background: #2F6857; } .lv--medium { background: #3A62A8; } .lv--low { background: #8A4B14; } .lv--none { background: #92342A; }
 .ar-legend { margin-top: 12px; display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 13px; color: var(--text-2); }
 .ar-legend span { display: inline-flex; align-items: center; gap: 6px; }
 .ar-legend i { width: 10px; height: 10px; border-radius: 2px; }
@@ -72,7 +72,7 @@
 .req__text { margin: 0; font-size: 15px; font-weight: 600; }
 .lvp { height: 26px; padding: 0 10px; display: inline-flex; align-items: center; gap: 6px; border-radius: 2px; font-size: 12.5px; font-weight: 700; white-space: nowrap; }
 .lvp::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
-.lvp--high { background: var(--ok-tint); color: var(--ok); }
+.lvp--high { background: #DCECE5; color: #2F6857; }
 .lvp--medium { background: var(--sky-tint); color: var(--sky-strong); }
 .lvp--low { background: #F6EFE8; color: #8A4B14; }
 .lvp--none { background: var(--danger-tint); color: var(--danger); }
