@@ -20,7 +20,10 @@ import java.util.List;
 public class SimulationProperties {
 
     private List<String> loginIds = new ArrayList<>();
-    // 로딩 흉내: 이 범위에서 무작위로 기다린다
+    // 질문 생성·답변 평가 로딩 흉내: 이 범위에서 무작위로 기다린다
     private Duration minDelay = Duration.ofSeconds(5);
     private Duration maxDelay = Duration.ofSeconds(8);
+    // 분석 로딩 흉내: 질문 생성·답변 평가와 별도로 조절한다
+    private Duration analysisMinDelay = Duration.ofSeconds(9);
+    private Duration analysisMaxDelay = Duration.ofSeconds(11);
 }

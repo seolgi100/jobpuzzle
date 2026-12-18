@@ -10,15 +10,19 @@ import com.example.jobpuzzle.global.error.CustomException;
 import com.example.jobpuzzle.global.error.ErrorCode;
 import com.example.jobpuzzle.interview.entity.FollowUpQuestion;
 import com.example.jobpuzzle.interview.entity.InterviewMessage;
+import com.example.jobpuzzle.interview.entity.InterviewMessageSender;
+import com.example.jobpuzzle.interview.entity.InterviewMessageType;
 import com.example.jobpuzzle.interview.entity.InterviewQuestion;
 import com.example.jobpuzzle.interview.entity.InterviewSessionMode;
 import com.example.jobpuzzle.interview.repository.FollowUpQuestionRepository;
+import com.example.jobpuzzle.interview.repository.InterviewMessageRepository;
 import com.example.jobpuzzle.interview.repository.InterviewQuestionRepository;
 import com.example.jobpuzzle.user.entity.User;
 import com.example.jobpuzzle.user.repository.UserRepository;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -43,6 +47,7 @@ import java.util.stream.Collectors;
  */
 @Service
 @RequiredArgsConstructor
+@Slf4j
 public class SimulationService {
 
     private final SimulationProperties properties;
@@ -52,6 +57,7 @@ public class SimulationService {
     private final InterviewQuestionRepository interviewQuestionRepository;
     private final AnswerEvaluationRepository answerEvaluationRepository;
     private final FollowUpQuestionRepository followUpQuestionRepository;
+    private final InterviewMessageRepository interviewMessageRepository;
     private final ObjectMapper objectMapper;
 
     public boolean isSimulation(User user) {
@@ -72,7 +78,7 @@ public class SimulationService {
 
     /** 분석 로딩 흉내. 기다리는 동안 상태 조회(analysisProgress)가 진행 정도를 알 수 있게 남겨 둔다 (takeOver에서 지움). */
     public void pauseAnalysis(Long analysisCaseId) {
-        long delay = randomDelay();
+        long delay = randomDelay(properties.getAnalysisMinDelay(), properties.getAnalysisMaxDelay());
         analysisWaits.put(analysisCaseId, new long[]{System.currentTimeMillis(), delay});
         sleep(delay);
     }
@@ -85,8 +91,12 @@ public class SimulationService {
     }
 
     private long randomDelay() {
-        long min = properties.getMinDelay().toMillis();
-        long max = Math.max(min, properties.getMaxDelay().toMillis());
+        return randomDelay(properties.getMinDelay(), properties.getMaxDelay());
+    }
+
+    private long randomDelay(java.time.Duration minDelay, java.time.Duration maxDelay) {
+        long min = minDelay.toMillis();
+        long max = Math.max(min, maxDelay.toMillis());
         return ThreadLocalRandom.current().nextLong(min, max + 1);
     }
 
@@ -106,13 +116,13 @@ public class SimulationService {
         if (!isSimulation(userId)) return Optional.empty();
         AnalysisCase target = analysisCaseRepository.findByAnalysisCaseIdAndUser_UserId(analysisCaseId, userId).orElse(null);
         if (target == null) return Optional.empty();
-        Set<Long> inputs = extractionIds(analysisCaseId);
+        Set<String> inputs = contentSignatures(analysisCaseId);
         Long jobCategoryId = target.getJobCategory().getJobCategoryId();
         return analysisCaseRepository.findByUser_UserIdAndStatusOrderByAnalysisCaseIdDesc(userId, AnalysisCaseStatus.COMPLETED)
                 .stream()
                 .filter(c -> !c.getAnalysisCaseId().equals(analysisCaseId))
                 .filter(c -> c.getJobCategory().getJobCategoryId().equals(jobCategoryId))
-                .filter(c -> extractionIds(c.getAnalysisCaseId()).equals(inputs))
+                .filter(c -> contentSignatures(c.getAnalysisCaseId()).equals(inputs))
                 .findFirst();
     }
 
@@ -136,9 +146,15 @@ public class SimulationService {
         analysisCase.hide();
     }
 
-    private Set<Long> extractionIds(Long analysisCaseId) {
+    /**
+     * 시연 계정은 같은 파일을 라이브 데모 중 다시 올려도(=DB에는 새 추출 ID로 저장됨) 같은 자료로 인식해야 하므로,
+     * 추출 ID가 아니라 문서 유형 + 추출된 본문 내용으로 서명을 만들어 비교한다.
+     */
+    private Set<String> contentSignatures(Long analysisCaseId) {
         return sourceRepository.findByAnalysisCase_AnalysisCaseIdOrderByAnalysisCaseSourceIdAsc(analysisCaseId).stream()
-                .map(source -> source.getExtraction().getExtractionId()).collect(Collectors.toSet());
+                .map(source -> source.getDocumentType() + "::"
+                        + Objects.requireNonNullElse(source.getExtraction().getContent(), "").trim())
+                .collect(Collectors.toSet());
     }
 
     // ───────── 질문 생성 (JSON-12) ─────────
@@ -209,6 +225,20 @@ public class SimulationService {
                 "question", followUp.getQuestionMessage().getMessageText(),
                 "reason", Objects.requireNonNullElse(followUp.getReason(), "")));
         return toJson(value);
+    }
+
+    // ───────── 시연용 데모 답변 채우기 (화면의 "데모 답변 채우기" 버튼) ─────────
+
+    /** 같은 질문 문장으로 전에 낸 답변이 있으면 그 문구를 그대로 돌려준다. 시뮬레이션 계정이 아니면 항상 비어 있다. */
+    @Transactional(readOnly = true)
+    public Optional<String> storedAnswerText(Long userId, String questionText) {
+        if (!isSimulation(userId) || questionText == null || questionText.isBlank()) return Optional.empty();
+        return interviewMessageRepository
+                .findBySessionQuestion_Session_User_UserIdAndSenderAndMessageTypeInAndParentMessage_MessageTextOrderByMessageIdDesc(
+                        userId, InterviewMessageSender.USER,
+                        List.of(InterviewMessageType.ORIGINAL_ANSWER, InterviewMessageType.FOLLOW_UP_ANSWER),
+                        questionText)
+                .stream().findFirst().map(InterviewMessage::getMessageText);
     }
 
     private static boolean hasComparison(AnswerEvaluation evaluation) {

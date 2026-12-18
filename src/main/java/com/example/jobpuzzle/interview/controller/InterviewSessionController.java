@@ -24,6 +24,25 @@ public class InterviewSessionController {
     private final com.example.jobpuzzle.interview.service.InterviewRoundService interviewRoundService;
     private final com.example.jobpuzzle.evaluation.service.SessionReportV2Service sessionReportV2Service;
     private final SessionScoreAggregationService sessionScoreAggregationService;
+    private final com.example.jobpuzzle.simulation.SimulationService simulationService;
+
+    // 시연용: 같은 질문 문장으로 전에 낸 답변을 돌려준다(시뮬레이션 계정만 값이 나옴, 그 외엔 null)
+    // GET 쿼리 파라미터 대신 POST 본문으로 받는다 (쿼리 문자열 한글 인코딩 문제 회피)
+    @PostMapping("/interview-sessions/demo-answer")
+    public ResponseEntity<ApiResponse<String>> getDemoAnswer(
+            @AuthenticationPrincipal(expression = "user") User user,
+            @RequestBody DemoAnswerRequest request
+    ) {
+        return ResponseEntity.ok(ApiResponse.success(
+                simulationService.storedAnswerText(user.getUserId(), request.getQuestionText()).orElse(null)
+        ));
+    }
+
+    public static class DemoAnswerRequest {
+        private String questionText;
+        public String getQuestionText() { return questionText; }
+        public void setQuestionText(String questionText) { this.questionText = questionText; }
+    }
 
     @PostMapping("/interview-sessions")
     public ResponseEntity<ApiResponse<SessionResponse>> createSession(
