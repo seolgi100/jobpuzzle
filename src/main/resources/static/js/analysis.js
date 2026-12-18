@@ -228,13 +228,12 @@
         var b = e.target.closest('[data-run]');
         if (!b || b.disabled) return;
         var retry = b.hasAttribute('data-retry');
-        if (retry && !window.confirm('고른 자료와 앞 단계 결과는 그대로 둡니다.\n\n다시 실행하면 AI 요청이 다시 발생할 수 있습니다. 계속하시겠습니까?')) return;
+        if (!retry) showAcceptedNotice();
         runAnalysis(retry);
     });
     window.addEventListener('pagehide', function () {
         state.disposed = true; clearTimeout(state.pollTimer); clearTimeout(state.retryTimer);
     }, { once: true });
-    showAcceptedNotice();
     api(route('/analysis-cases/' + caseId)).then(renderSources).catch(function () {
         document.getElementById('analysis-sources').innerHTML = '<div><dt>자료</dt><dd>불러오지 못했습니다</dd></div>';
     });
