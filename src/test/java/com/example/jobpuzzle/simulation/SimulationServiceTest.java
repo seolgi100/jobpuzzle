@@ -26,7 +26,7 @@ import static org.mockito.Mockito.when;
 class SimulationServiceTest {
 
     private final SimulationService service = new SimulationService(new SimulationProperties(), null, null, null, null,
-            null, null, new ObjectMapper());
+            null, null, null, new ObjectMapper());
     private final AiResponseProcessor processor = new AiResponseProcessor(new ObjectMapper(), new AnalysisSourceMarkerParser());
 
     @Test

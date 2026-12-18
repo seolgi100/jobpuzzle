@@ -179,8 +179,12 @@ app:
   # 쉼표로 여러 개. 비우면 시뮬레이션 없음
   simulation:
     login-ids: ${SIMULATION_LOGIN_IDS:}
-    min-delay: 5s
-    max-delay: 8s
+    # 질문 생성·답변 평가 로딩 흉내
+    min-delay: ${SIMULATION_MIN_DELAY:5s}
+    max-delay: ${SIMULATION_MAX_DELAY:8s}
+    # 분석 로딩 흉내 (질문 생성·답변 평가와 별도)
+    analysis-min-delay: ${SIMULATION_ANALYSIS_MIN_DELAY:9s}
+    analysis-max-delay: ${SIMULATION_ANALYSIS_MAX_DELAY:11s}
   data-initializer:
     enabled: false
 

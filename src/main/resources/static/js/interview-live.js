@@ -23,6 +23,7 @@
   var speechRecognition = null;
   var speechListening = false;
   var allowLiveNavigation = false;
+  var isSimulationUser = false;
 
   function esc(value) {
     var element = document.createElement('div');
@@ -69,6 +70,20 @@
       var slot = document.querySelector('[data-room-name]');
       if (slot && roomName) slot.textContent = roomName;
     }).catch(function () { /* 이름은 보조 정보 */ });
+  }
+
+  // 시연용: 저장된 전 회차 답변을 불러와 답변란에 채운다 (시뮬레이션 계정에만 버튼이 보임)
+  function fillDemoAnswer() {
+    var textarea = document.getElementById('live-answer');
+    var current = questions[currentIndex];
+    var questionText = followUpMessageId ? (current && current.pendingFollowUpQuestion) : (current && current.questionText);
+    if (!textarea || !questionText) return;
+    api(window.JobPuzzleRoutes.path('/interview-sessions/demo-answer'), { method: 'POST', json: { questionText: questionText } })
+      .then(function (answerText) {
+        if (answerText) textarea.value = answerText;
+        else notify('info', '이 질문에 저장된 전 답변이 없습니다.');
+      })
+      .catch(function () { notify('error', '저장된 답변을 불러오지 못했습니다.'); });
   }
 
   function api(path, options) {
@@ -514,6 +529,7 @@
       '<div class="paper sheet" id="answer-sheet">' +
       '<textarea id="live-answer" aria-describedby="lv-answer-error lv-attempts" placeholder="상황, 본인 역할, 행동, 결과를 중심으로 답해 주십시오"></textarea>' +
       '<div class="tools"><button type="button" id="voice-input-toggle" class="voice" aria-pressed="false">' + voiceLabel('음성으로 답하기') + '</button>' +
+      (isSimulationUser ? '<button type="button" id="demo-fill-answer" class="voice">데모 답변 채우기</button>' : '') +
       '<p class="state" id="lv-attempts" aria-live="polite">' + (used ? '남은 기회 <b class="num">' + remaining + '</b>번' : '') +
       '<span class="saved" id="lv-saved"></span></p>' +
       '<button type="button" id="submit-live-answer" class="btn btn-primary submit">' + (followUpMessageId ? '추가 답변 제출' : '답변 제출') + icon('arrow', 'arrow') + '</button></div>' +
@@ -535,6 +551,8 @@
     loadRoomName();
 
     document.getElementById('submit-live-answer').addEventListener('click', submitAnswer);
+    var demoFill = document.getElementById('demo-fill-answer');
+    if (demoFill) demoFill.addEventListener('click', fillDemoAnswer);
     document.getElementById('end-live-session').addEventListener('click', endOrCancel);
     var finish = document.getElementById('finish-live-session');
     if (finish) finish.addEventListener('click', finishOrCancel);
@@ -880,6 +898,9 @@
   }
 
   document.addEventListener('DOMContentLoaded', function () {
+    api(window.JobPuzzleRoutes.path('/user/me')).then(function (user) {
+      isSimulationUser = Boolean(user && user.simulation);
+    }).catch(function () { /* 데모 버튼 표시용 보조 정보라 실패해도 무시 */ });
     root = document.getElementById('step-root');
     if (analysisCaseId) {
       load();

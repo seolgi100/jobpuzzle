@@ -63,6 +63,15 @@ public interface InterviewMessageRepository
             InterviewMessageType messageType
     );
 
+    // 시뮬레이션 계정: 같은 질문 문장(부모 메시지)으로 전에 낸 답변 (최근 것부터)
+    List<InterviewMessage>
+    findBySessionQuestion_Session_User_UserIdAndSenderAndMessageTypeInAndParentMessage_MessageTextOrderByMessageIdDesc(
+            Long userId,
+            InterviewMessageSender sender,
+            Collection<InterviewMessageType> messageTypes,
+            String questionText
+    );
+
     // develop 최종 리포트 코드의 기존 호출 이름을 유지하기 위한 호환 메서드
     default Optional<InterviewMessage>
     findBySessionQuestionIdAndMessageType(
