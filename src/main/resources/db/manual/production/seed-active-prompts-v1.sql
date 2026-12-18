@@ -78,8 +78,6 @@ COMMIT;
 -- JSON-02 v1.6 서버 발급 기술 식별자 계약을 활성화한다.
 SELECT COUNT(*) AS target_version_count FROM prompt_template WHERE prompt_code = 'PT-CAND-001' AND version = 'v1.6';
 START TRANSACTION;
--- 원본 스크립트는 신규 INSERT 전용이므로, 운영 재실행 시 같은 버전 중복을 먼저 제거한다.
-DELETE FROM prompt_template WHERE prompt_code = 'PT-CAND-001' AND version = 'v1.6';
 UPDATE prompt_template SET is_active = FALSE WHERE target_json = 'JSON-02' AND is_active = TRUE;
 INSERT INTO prompt_template (prompt_code, name, version, target_json, template_text, forbidden_rules, is_active, created_at) VALUES (
 'PT-CAND-001','지원자 자료 분석 프롬프트','v1.6','JSON-02','당신은 선택된 지원자 자료를 구조화하는 JSON-02 분석기다.
@@ -141,7 +139,10 @@ missingEvidence의 각 항목은 item과 reason을 가지며 두 문자열은 �
   "portfolio": null,
   "experienceNote": null,
   "missingEvidence": [{"item": "string", "reason": "string"}]
-}','입력에 없는 사실, 근거 위치, 문서 유형을 추정하거나 생성하지 않는다. evidenceText 필드를 출력하지 않는다. 동일 사실을 문장만 바꾸어 여러 배열에 반복하지 않는다. 출력 JSON 스키마 밖의 필드를 추가하지 않는다.',TRUE,CURRENT_TIMESTAMP);
+}','입력에 없는 사실, 근거 위치, 문서 유형을 추정하거나 생성하지 않는다. evidenceText 필드를 출력하지 않는다. 동일 사실을 문장만 바꾸어 여러 배열에 반복하지 않는다. 출력 JSON 스키마 밖의 필드를 추가하지 않는다.',TRUE,CURRENT_TIMESTAMP)
+ON DUPLICATE KEY UPDATE
+    name = VALUES(name), target_json = VALUES(target_json), template_text = VALUES(template_text),
+    forbidden_rules = VALUES(forbidden_rules), is_active = TRUE;
 COMMIT;
 
 
@@ -171,7 +172,8 @@ SELECT 'PT-JSON05-001', '맞춤 종합 분석 프롬프트', 'v1.10', 'JSON-05',
 - reason은 요구사항과 선택한 지원자 근거를 비교한 판단 이유를 구체적으로 작성한다.
 - missingPoint는 부족한 역량명이 아니라 현재 근거에서 확인되지 않은 경험·행동·성과를 작성한다.
 - candidateEvidence는 근거 원문의 단순 반복이 아니라 요구사항과 연결되는 지원자의 역할·행동·성과를 요약한다.
-- taskSuggestion은 "~하기" 형태의 짧은 과제 이름만 작성한다. "~해볼 것을 권장합니다" 같은 추천 문장이나 이유 설명은 쓰지 않는다(이유는 missingPoint에 이미 있다).
+- reason, missingPoint, candidateEvidence는 모두 "~다." 형태의 평서문 종결로 통일해서 작성한다. "~함", "~음" 같은 개조식 명사형 종결은 쓰지 않는다.
+- taskSuggestion은 "~하기" 형태의 짧은 과제 이름(개조식 명사형)만 작성한다. 예: "프로젝트 성과를 수치로 정리하기". "~해볼 것을 권장합니다", "~하는 것이 좋습니다" 같은 문장형 추천이나 이유 설명은 쓰지 않는다(이유는 missingPoint에 이미 있다).
 - HIGH이면 missingPoint와 taskSuggestion은 빈 문자열이다.
 - NONE/INSUFFICIENT이면 candidateEvidence는 빈 문자열이다.
 
@@ -235,6 +237,27 @@ SET template_text = REPLACE(
     )
 WHERE target_json = 'JSON-05'
   AND version = 'v1.10';
+UPDATE prompt_template
+SET template_text = REPLACE(
+        template_text,
+        '- taskSuggestion은 "~하기" 형태의 짧은 과제 이름만 작성한다. "~해볼 것을 권장합니다" 같은 추천 문장이나 이유 설명은 쓰지 않는다(이유는 missingPoint에 이미 있다).',
+        '- reason, missingPoint, candidateEvidence는 모두 "~다." 형태의 평서문 종결로 통일해서 작성한다. "~함", "~음" 같은 개조식 명사형 종결은 쓰지 않는다.
+- taskSuggestion은 "~하기" 형태의 짧은 과제 이름(개조식 명사형)만 작성한다. 예: "프로젝트 성과를 수치로 정리하기". "~해볼 것을 권장합니다", "~하는 것이 좋습니다" 같은 문장형 추천이나 이유 설명은 쓰지 않는다(이유는 missingPoint에 이미 있다).'
+    )
+WHERE target_json = 'JSON-05'
+  AND version = 'v1.10'
+  AND template_text NOT LIKE '%개조식 명사형 종결로 통일%'
+  AND template_text NOT LIKE '%평서문 종결로 통일%';
+-- 이전 재실행에서 "~함/~음" 개조식 지침이 이미 들어간 경우, 평서문 지침으로 다시 바꾼다.
+UPDATE prompt_template
+SET template_text = REPLACE(
+        template_text,
+        '- reason, missingPoint, candidateEvidence는 모두 "~함", "~음" 형태의 개조식 명사형 종결로 통일해서 작성한다. "~다.", "~니다.", "~습니다." 같은 평서문 종결은 쓰지 않는다.',
+        '- reason, missingPoint, candidateEvidence는 모두 "~다." 형태의 평서문 종결로 통일해서 작성한다. "~함", "~음" 같은 개조식 명사형 종결은 쓰지 않는다.'
+    )
+WHERE target_json = 'JSON-05'
+  AND version = 'v1.10'
+  AND template_text LIKE '%개조식 명사형 종결로 통일%';
 UPDATE prompt_template SET is_active = TRUE WHERE target_json = 'JSON-05' AND version = 'v1.10';
 COMMIT;
 
